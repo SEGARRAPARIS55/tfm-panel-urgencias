@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Gestión Hospitalaria - Urgencias</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Open Sans',sans-serif; background:#f0f4f8; color:#1a2a3a; }
+        .dashboard { max-width:1440px; margin:0 auto; padding:15px; }
+        /* Header */
+        .header { background:linear-gradient(135deg,#1a5276,#1e6f8f); color:#fff; padding:14px 24px; border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+        .header h1 { font-family:'Roboto',sans-serif; font-weight:700; font-size:1.5rem; }
+        .header h1 i { color:#17a589; margin-right:10px; }
+        .header .user { display:flex; align-items:center; gap:15px; }
+        .header .user i { font-size:1.8rem; color:#17a589; }
+        .header .user span { font-size:0.9rem; opacity:0.9; }
+        .live-badge { background:#e74c3c; color:#fff; border-radius:20px; padding:2px 14px; font-size:0.7rem; font-weight:700; animation:pulse 1.5s infinite; }
+        @keyframes pulse { 0%{opacity:1} 50%{opacity:0.5} 100%{opacity:1} }
+        /* Tabs */
+        .tabs { display:flex; flex-wrap:wrap; gap:6px; background:#fff; border-radius:12px; padding:8px 12px; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,0.04); }
+        .tab-btn { background:transparent; border:none; padding:10px 18px; font-weight:600; font-size:0.85rem; border-radius:30px; cursor:pointer; transition:all 0.2s; color:#5d6d7e; font-family:'Open Sans',sans-serif; }
+        .tab-btn i { margin-right:8px; }
+        .tab-btn:hover { background:#eaf2f8; color:#1a5276; }
+        .tab-btn.active { background:#1a5276; color:#fff; box-shadow:0 2px 8px rgba(26,82,118,0.3); }
+        /* Paneles */
+        .panel { display:none; animation:fadeIn 0.3s ease; }
+        .panel.active { display:block; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+        /* Cards */
+        .card { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,0.04); padding:18px 22px; margin-bottom:18px; border:1px solid rgba(0,0,0,0.02); }
+        .card-title { font-family:'Roboto',sans-serif; font-weight:700; font-size:1.1rem; color:#1a5276; margin-bottom:12px; display:flex; align-items:center; }
+        .card-title i { margin-right:10px; color:#17a589; font-size:1.2rem; }
+        .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+        .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+        .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+        .text-muted { color:#5d6d7e; font-size:0.9rem; }
+        .kpi-badge { background:#eaf2f8; border-radius:30px; padding:5px 14px; font-weight:600; font-size:0.75rem; color:#1a5276; display:inline-block; margin:4px 4px 4px 0; border:1px solid transparent; }
+        .callout { background:#eafaf1; border-left:6px solid #17a589; padding:14px 18px; border-radius:8px; margin:12px 0; font-weight:500; color:#1a5276; }
+        .callout i { color:#17a589; margin-right:8px; }
+        table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+        table th { background:#1a5276; color:#fff; padding:8px 12px; text-align:left; font-weight:600; cursor:pointer; }
+        table th i { margin-left:6px; opacity:0.7; }
+        table td, table th { border:1px solid #e5e8eb; padding:8px 12px; }
+        table tbody tr:nth-child(even) { background:#f8f9fa; }
+        table tbody tr:hover { background:#eaf2f8; }
+        .chart-container { position:relative; height:220px; margin:10px 0; }
+        .chart-container-sm { height:170px; }
+        .progress-bar-custom { height:8px; background:#e9ecef; border-radius:10px; overflow:hidden; margin:4px 0; }
+        .progress-bar-custom .fill { height:100%; border-radius:10px; background:linear-gradient(90deg,#2e86c1,#17a589); }
+        .flex-between { display:flex; justify-content:space-between; align-items:center; }
+        .chat-box { border:1px solid #dee2e6; border-radius:12px; padding:12px; background:#f8f9fa; max-height:250px; overflow-y:auto; margin-bottom:10px; }
+        .chat-msg { margin-bottom:8px; display:flex; align-items:flex-start; }
+        .chat-msg .avatar { width:30px; height:30px; border-radius:50%; background:#1a5276; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; margin-right:10px; flex-shrink:0; font-size:0.8rem; }
+        .chat-msg.bot .avatar { background:#17a589; }
+        .chat-msg .bubble { background:#fff; padding:8px 14px; border-radius:12px 12px 12px 0; box-shadow:0 1px 4px rgba(0,0,0,0.05); max-width:75%; font-size:0.9rem; }
+        .chat-msg.bot .bubble { border-radius:12px 12px 0 12px; background:#eaf2f8; }
+        .chat-input { display:flex; gap:8px; }
+        .chat-input input { flex:1; padding:8px 14px; border:1px solid #dee2e6; border-radius:30px; font-size:0.9rem; }
+        .chat-input button { background:#1a5276; color:#fff; border:none; padding:0 18px; border-radius:30px; font-weight:600; cursor:pointer; }
+        .chat-input button:hover { background:#154360; }
+        .status-indicator { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; }
+        .status-green { background:#27ae60; }
+        .status-yellow { background:#f1c40f; }
+        .status-red { background:#e74c3c; }
+        .gemelo-panel { background:#f0f8fc; border-radius:12px; padding:18px; border:1px solid #d4e6f1; }
+        .sim-controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+        .sim-controls label { font-weight:600; font-size:0.9rem; color:#1a5276; min-width:140px; }
+        .sim-controls input[type="range"] { flex:1; min-width:120px; }
+        .sim-controls .value { font-weight:700; color:#17a589; min-width:45px; text-align:center; }
+        .btn-scenario { background:#1a5276; color:#fff; border:none; padding:6px 16px; border-radius:30px; font-weight:600; font-size:0.8rem; cursor:pointer; transition:0.2s; }
+        .btn-scenario:hover { transform:scale(1.05); background:#154360; }
+        .btn-scenario.reset { background:#5d6d7e; }
+        .btn-scenario.reset:hover { background:#4a5a6a; }
+        @media (max-width:1024px){ .grid-2,.grid-3,.grid-4 { grid-template-columns:1fr; } }
+        @media (max-width:768px){
+            .header { flex-direction:column; align-items:flex-start; gap:8px; }
+            .tabs { flex-wrap:nowrap; overflow-x:auto; padding:6px 8px; }
+            .tab-btn { padding:6px 12px; font-size:0.75rem; white-space:nowrap; }
+            .dashboard { padding:10px; }
+            .card { padding:14px; }
+            .sim-controls { flex-direction:column; align-items:stretch; }
+            .sim-controls label { min-width:auto; }
+        }
+        .footer { text-align:center; margin-top:30px; padding-top:15px; border-top:1px solid #dee2e6; font-size:0.8rem; color:#5d6d7e; }
+        .alert-box { background:#fef9e7; border-left:5px solid #f1c40f; padding:10px 16px; border-radius:6px; margin:8px 0; }
+        .alert-box i { color:#f1c40f; margin-right:8px; }
+        .recomendacion { font-size:0.95rem; padding:10px; background:#eafaf1; border-radius:8px; border-left:4px solid #17a589; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- Header -->
+    <div class="header">
+        <h1><i class="fas fa-heartbeat"></i> Gestión de Urgencias · Panel del Coordinador</h1>
+        <div class="user">
+            <i class="fas fa-user-md"></i>
+            <span>Dr. Coordinador · <span class="live-badge"><i class="fas fa-circle"></i> EN DIRECTO</span></span>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs" id="tabsContainer">
+        <button class="tab-btn active" data-tab="general"><i class="fas fa-th-large"></i> Resumen</button>
+        <button class="tab-btn" data-tab="normativo"><i class="fas fa-gavel"></i> Legal y Ética</button>
+        <button class="tab-btn" data-tab="triaje"><i class="fas fa-stethoscope"></i> Admisión y Triaje</button>
+        <button class="tab-btn" data-tab="marketing"><i class="fas fa-comments"></i> Experiencia del Paciente</button>
+        <button class="tab-btn" data-tab="rrhh"><i class="fas fa-users"></i> Personal y Turnos</button>
+        <button class="tab-btn" data-tab="finanzas"><i class="fas fa-coins"></i> Gestión Económica</button>
+        <button class="tab-btn" data-tab="gemelo"><i class="fas fa-digital-tiling"></i> Simulación (Gemelo Digital)</button>
+    </div>
+
+    <!-- ================= PANEL RESUMEN ================= -->
+    <div class="panel active" id="panel-general">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-tachometer-alt"></i> Indicadores Clave (hoy)</div>
+            <div class="grid-4">
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Ocupación</span> <span style="font-weight:700;">78%</span> <span style="color:#f1c40f;"><i class="fas fa-minus"></i> estable</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Tiempo espera</span> <span style="font-weight:700;">25 min</span> <span style="color:#27ae60;"><i class="fas fa-arrow-down"></i> -3 min</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Pacientes atendidos</span> <span style="font-weight:700;">142</span> <span style="color:#27ae60;"><i class="fas fa-arrow-up"></i> +12</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Satisfacción</span> <span style="font-weight:700;">4.3/5</span> <span style="color:#27ae60;"><i class="fas fa-arrow-up"></i> +0.1</span></div>
+            </div>
+            <div class="grid-4" style="margin-top:10px;">
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Personal disponible</span> <span style="font-weight:700;">24</span> <span style="color:#27ae60;"><i class="fas fa-check"></i> adecuado</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Coste medio/paciente</span> <span style="font-weight:700;">195 €</span> <span style="color:#27ae60;"><i class="fas fa-arrow-down"></i> -5%</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Abandono (LWBS)</span> <span style="font-weight:700;">7.2%</span> <span style="color:#27ae60;"><i class="fas fa-arrow-down"></i> -0.8%</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">NPS</span> <span style="font-weight:700;">42</span> <span style="color:#27ae60;"><i class="fas fa-arrow-up"></i> +2</span></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-flag"></i> Visión general del servicio</div>
+            <p>El servicio de urgencias está operando dentro de los parámetros normales. La ocupación es estable, los tiempos de espera se mantienen por debajo de los 30 minutos, y la satisfacción del paciente está en niveles buenos. El sistema de <strong>triaje asistido por IA</strong> está funcionando correctamente, y el <strong>Gemelo Digital</strong> permite anticipar escenarios para una mejor planificación.</p>
+            <div class="alert-box"><i class="fas fa-info-circle"></i> <strong>Recomendación:</strong> Mantener los niveles actuales de personal y recursos. Programar revisión de stock para la próxima semana.</div>
+        </div>
+    </div>
+
+    <!-- ================= PANEL LEGAL Y ÉTICA ================= -->
+    <div class="panel" id="panel-normativo">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-balance-scale"></i> Cumplimiento normativo</div>
+            <div class="grid-2">
+                <div style="background:#f8f9fa;padding:14px;border-radius:10px;border-left:5px solid #f1c40f;">
+                    <h5><i class="fas fa-check-circle" style="color:#17a589;"></i> Clasificación de riesgo: Clase IIa</h5>
+                    <p>El sistema de IA está diseñado como herramienta de <strong>apoyo</strong> al diagnóstico, con supervisión humana obligatoria. Esto permite cumplir con la normativa europea (MDR y AI Act) sin necesidad de ensayos clínicos masivos.</p>
+                </div>
+                <div style="background:#f8f9fa;padding:14px;border-radius:10px;border-left:5px solid #17a589;">
+                    <h5><i class="fas fa-shield-alt" style="color:#17a589;"></i> Protección de datos</h5>
+                    <p>Se garantiza el cumplimiento del RGPD y LOPDGDD. Los datos de salud se tratan bajo la base de legitimación del art. 9.2.h (asistencia sanitaria), con minimización de datos y evaluación de impacto realizada.</p>
+                    <span class="kpi-badge" style="background:#17a589;color:#fff;">Checklist completado</span>
+                </div>
+            </div>
+            <div class="callout"><i class="fas fa-user-md"></i> <strong>Supervisión humana:</strong> La IA propone, el médico decide. Todas las recomendaciones pueden ser anuladas o revertidas.</div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-gavel"></i> Responsabilidades claras</div>
+            <table>
+                <thead><tr><th>Responsable</th><th>Ámbito</th></tr></thead>
+                <tbody>
+                    <tr><td>Fabricante del software</td><td>Responsable de fallos técnicos del algoritmo</td></tr>
+                    <tr><td>Profesional sanitario</td><td>Responsable de la decisión clínica final y uso correcto de la herramienta</td></tr>
+                    <tr><td>Hospital</td><td>Responsable de la formación, organización y supervisión general</td></tr>
+                </tbody>
+            </table>
+            <div style="margin-top:10px;background:#fef9e7;padding:10px;border-radius:8px;font-size:0.9rem;">
+                <i class="fas fa-exclamation-triangle" style="color:#f1c40f;"></i> Se recomienda mantener actualizado el comité de ética y legalidad.
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PANEL ADMISIÓN Y TRIAJE ================= -->
+    <div class="panel" id="panel-triaje">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-exchange-alt"></i> Proceso de admisión</div>
+            <div class="grid-2">
+                <div style="background:#f8f9fa;padding:12px;border-radius:10px;">
+                    <h5><i class="fas fa-times-circle" style="color:#e74c3c;"></i> Antes (manual)</h5>
+                    <ul style="list-style:none;padding:0;font-size:0.9rem;">
+                        <li><i class="fas fa-times" style="color:#e74c3c;"></i> Formularios en papel</li>
+                        <li><i class="fas fa-times" style="color:#e74c3c;"></i> Clasificación subjetiva</li>
+                        <li><i class="fas fa-times" style="color:#e74c3c;"></i> Errores > 15%</li>
+                    </ul>
+                </div>
+                <div style="background:#eafaf1;padding:12px;border-radius:10px;">
+                    <h5><i class="fas fa-check-circle" style="color:#17a589;"></i> Ahora (con IA)</h5>
+                    <ul style="list-style:none;padding:0;font-size:0.9rem;">
+                        <li><i class="fas fa-check" style="color:#17a589;"></i> Asistente virtual (Clara) desde el primer contacto</li>
+                        <li><i class="fas fa-check" style="color:#17a589;"></i> Clasificación automática basada en protocolos clínicos</li>
+                        <li><i class="fas fa-check" style="color:#17a589;"></i> Errores < 5%</li>
+                    </ul>
+                </div>
+            </div>
+            <div style="margin-top:12px;background:#eaf2f8;padding:10px;border-radius:8px;">
+                <i class="fas fa-robot" style="color:#1a5276;"></i> <strong>Flujo actual:</strong> 
+                <span class="kpi-badge">Paciente contacta</span> → <span class="kpi-badge">Clara recoge síntomas</span> → <span class="kpi-badge">Clasificación prioridad</span> → <span class="kpi-badge">Asignación de cita/alerta</span>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title"><i class="fas fa-clock"></i> Tiempos medios (hoy)</div>
+                <table>
+                    <tr><td>Tiempo de triaje</td><td><span class="kpi-badge">4.2 min</span> (objetivo <5 min)</td></tr>
+                    <tr><td>Espera para atención</td><td><span class="kpi-badge">18 min</span> (prioridad alta)</td></tr>
+                    <tr><td>Espera para atención</td><td><span class="kpi-badge">42 min</span> (prioridad baja)</td></tr>
+                    <tr><td>Tasa de abandono</td><td><span class="kpi-badge">7.2%</span> (objetivo ≤8%)</td></tr>
+                </table>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-robot"></i> Asistente Clara</div>
+                <div class="chat-box" id="chatTriaje">
+                    <div class="chat-msg bot"><div class="avatar">C</div><div class="bubble">Hola, soy Clara. Describe tus síntomas para priorizar tu atención.</div></div>
+                    <div class="chat-msg"><div class="avatar">P</div><div class="bubble">Dolor en el pecho y dificultad para respirar.</div></div>
+                    <div class="chat-msg bot"><div class="avatar">C</div><div class="bubble">Entendido. Activando protocolo de emergencia. <span class="badge" style="background:#e74c3c;color:#fff;padding:2px 8px;border-radius:12px;font-size:0.7rem;">Urgente</span></div></div>
+                </div>
+                <div class="chat-input">
+                    <input type="text" id="inputTriaje" placeholder="Simular síntoma...">
+                    <button id="sendTriaje"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PANEL EXPERIENCIA DEL PACIENTE ================= -->
+    <div class="panel" id="panel-marketing">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-map-signs"></i> Recorrido del paciente</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+                <span class="kpi-badge" style="background:#1a5276;color:#fff;">1. Llegada</span>
+                <span class="kpi-badge" style="background:#2e86c1;color:#fff;">2. Triaje con Clara</span>
+                <span class="kpi-badge" style="background:#17a589;color:#fff;">3. Espera informada</span>
+                <span class="kpi-badge" style="background:#f39c12;color:#fff;">4. Atención médica</span>
+                <span class="kpi-badge" style="background:#8e44ad;color:#fff;">5. Seguimiento post-alta</span>
+            </div>
+            <p style="margin-top:10px;font-size:0.9rem;"><strong>Puntos clave:</strong> El paciente recibe información clara en cada paso. Clara le mantiene actualizado durante la espera. Tras el alta, recibe recordatorios y puede consultar dudas.</p>
+        </div>
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title"><i class="fas fa-star"></i> Satisfacción del paciente</div>
+                <table>
+                    <thead><tr><th>Dimensión</th><th>Puntuación (1-5)</th></tr></thead>
+                    <tbody>
+                        <tr><td>Información recibida</td><td>4.5</td></tr>
+                        <tr><td>Trato del personal</td><td>4.3</td></tr>
+                        <tr><td>Tiempo de espera</td><td>3.8</td></tr>
+                        <tr><td>Claridad post-alta</td><td>4.2</td></tr>
+                        <tr><td><strong>CSAT global</strong></td><td><strong>4.3</strong></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-line"></i> Evolución NPS</div>
+                <div class="chart-container chart-container-sm"><canvas id="chartNPS"></canvas></div>
+                <p class="text-muted">NPS actual: 42 (objetivo ≥40). Tendencia positiva.</p>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-comment-dots"></i> Canal de atención (Clara)</div>
+            <div class="chat-box" id="chatMarketing">
+                <div class="chat-msg bot"><div class="avatar">C</div><div class="bubble">Hola, soy Clara. ¿En qué puedo ayudarte? (citas, medicación, dudas post-alta...)</div></div>
+            </div>
+            <div class="chat-input">
+                <input type="text" id="inputMarketing" placeholder="Escribe tu consulta...">
+                <button id="sendMarketing"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PANEL PERSONAL Y TURNOS ================= -->
+    <div class="panel" id="panel-rrhh">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-users"></i> Dotación de personal (turno actual)</div>
+            <div class="grid-3">
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Médicos</span> <span style="font-weight:700;">6</span> (8 necesarios)</div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Enfermeros</span> <span style="font-weight:700;">14</span> (14 necesarios)</div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Personal adm.</span> <span style="font-weight:700;">4</span> (4 necesarios)</div>
+            </div>
+            <div style="margin-top:10px;background:#eaf2f8;padding:8px 14px;border-radius:8px;">
+                <i class="fas fa-exclamation-circle" style="color:#f1c40f;"></i> <strong>Déficit:</strong> 2 médicos. Se recomienda activar refuerzo para el turno de noche.
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-bar"></i> Predicción de demanda (48h)</div>
+                <div class="chart-container"><canvas id="chartDemanda"></canvas></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                    <button class="kpi-badge" data-horizon="48h">Próximas 48h</button>
+                    <button class="kpi-badge" data-horizon="14d">14 días</button>
+                    <button class="kpi-badge" data-horizon="120d">120 días</button>
+                </div>
+                <p class="text-muted" style="margin-top:4px;">Previsión basada en datos históricos y eventos externos (clima, epidemias).</p>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-clock"></i> Optimización de turnos</div>
+                <p>El sistema utiliza un algoritmo de optimización para asignar los turnos minimizando costes y respetando descansos y preferencias.</p>
+                <ul style="list-style:none;padding:0;margin-top:8px;">
+                    <li><i class="fas fa-check-circle" style="color:#17a589;"></i> Horas extra actuales: <strong>18%</strong> (objetivo 15-20%)</li>
+                    <li><i class="fas fa-check-circle" style="color:#17a589;"></i> Personal externo: <strong>45%</strong> menos que antes</li>
+                    <li><i class="fas fa-check-circle" style="color:#17a589;"></i> Satisfacción del personal: <strong>7.8/10</strong></li>
+                </ul>
+                <div class="alert-box" style="margin-top:8px;"><i class="fas fa-lightbulb"></i> Próxima semana se prevé pico de demanda. Ajustar turnos con antelación.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PANEL GESTIÓN ECONÓMICA ================= -->
+    <div class="panel" id="panel-finanzas">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-coins"></i> Resumen económico (mes actual)</div>
+            <div class="grid-3">
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Coste total</span> <span style="font-weight:700;">285.400 €</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Coste medio/paciente</span> <span style="font-weight:700;">195 €</span></div>
+                <div><span class="kpi-badge" style="background:#1a5276;color:#fff;">Desviación</span> <span style="font-weight:700;color:#27ae60;">-2.3%</span> (por debajo del presupuesto)</div>
+            </div>
+            <div style="margin-top:10px;background:#eafaf1;padding:8px 14px;border-radius:8px;">
+                <i class="fas fa-check-circle" style="color:#17a589;"></i> Los costes están bajo control. El ahorro principal proviene de la reducción de horas extras y de la optimización de compras.
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-title"><i class="fas fa-exclamation-triangle"></i> Alertas de costes</div>
+                <ul style="list-style:none;padding:0;">
+                    <li style="display:flex;justify-content:space-between;border-bottom:1px solid #f0f0f0;padding:6px 0;"><span>Material de sutura</span> <span class="kpi-badge" style="background:#f1c40f;color:#1a2a3a;">Desviación +8%</span></li>
+                    <li style="display:flex;justify-content:space-between;border-bottom:1px solid #f0f0f0;padding:6px 0;"><span>Fármacos urgencia</span> <span class="kpi-badge" style="background:#27ae60;color:#fff;">Normal</span></li>
+                    <li style="display:flex;justify-content:space-between;padding:6px 0;"><span>Personal eventual</span> <span class="kpi-badge" style="background:#27ae60;color:#fff;">Por debajo</span></li>
+                </ul>
+                <div class="alert-box" style="margin-top:8px;"><i class="fas fa-shopping-cart"></i> Revisar proveedor de suturas. Posible mejora de condiciones.</div>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-pie"></i> Distribución de costes</div>
+                <div class="chart-container" style="height:170px;"><canvas id="chartCostes"></canvas></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title"><i class="fas fa-file-invoice-dollar"></i> Coste por procedimiento (ejemplo)</div>
+            <table>
+                <thead><tr><th>Procedimiento</th><th>Coste medio</th><th>Variación permitida</th><th>Estado</th></tr></thead>
+                <tbody>
+                    <tr><td>Triaje simple</td><td>45 €</td><td>±8 €</td><td><span style="color:#27ae60;">✓</span></td></tr>
+                    <tr><td>Observación (6h)</td><td>180 €</td><td>±25 €</td><td><span style="color:#27ae60;">✓</span></td></tr>
+                    <tr><td>Procedimiento quirúrgico menor</td><td>520 €</td><td>±70 €</td><td><span style="color:#f1c40f;">⚠️</span> (revisar)</td></tr>
+                    <tr><td>UCI (día)</td><td>1.200 €</td><td>±150 €</td><td><span style="color:#27ae60;">✓</span></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ================= PANEL GEMELO DIGITAL (SIMULACIÓN) ================= -->
+    <div class="panel" id="panel-gemelo">
+        <div class="gemelo-panel">
+            <div class="card-title"><i class="fas fa-digital-tiling"></i> Simulación de escenarios (Gemelo Digital) <span class="live-badge"><i class="fas fa-circle"></i> ACTIVO</span></div>
+            <div class="grid-2">
+                <!-- Controles -->
+                <div>
+                    <div class="card" style="background:#fff;">
+                        <div class="card-title"><i class="fas fa-sliders-h"></i> Ajusta los parámetros</div>
+                        <div class="sim-controls">
+                            <label><i class="fas fa-users"></i> Demanda esperada</label>
+                            <input type="range" id="simDemanda" min="50" max="200" value="100">
+                            <span class="value" id="simDemandaVal">100%</span>
+                        </div>
+                        <div class="sim-controls">
+                            <label><i class="fas fa-user-md"></i> Personal disponible</label>
+                            <input type="range" id="simPersonal" min="10" max="50" value="28">
+                            <span class="value" id="simPersonalVal">28</span>
+                        </div>
+                        <div class="sim-controls">
+                            <label><i class="fas fa-boxes"></i> Recursos materiales</label>
+                            <input type="range" id="simRecursos" min="50" max="150" value="100">
+                            <span class="value" id="simRecursosVal">100%</span>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                            <button class="btn-scenario" data-esc="ola_calor"><i class="fas fa-sun"></i> Ola de calor</button>
+                            <button class="btn-scenario" data-esc="accidente"><i class="fas fa-car-crash"></i> Accidente masivo</button>
+                            <button class="btn-scenario" data-esc="epidemia"><i class="fas fa-virus"></i> Epidemia gripal</button>
+                            <button class="btn-scenario" data-esc="presupuesto"><i class="fas fa-coins"></i> Recorte presup.</button>
+                            <button class="btn-scenario reset" id="btnResetSim"><i class="fas fa-undo"></i> Reset</button>
+                        </div>
+                    </div>
+                    <div class="card" style="background:#fff;">
+                        <div class="card-title"><i class="fas fa-chart-simple"></i> Indicadores simulados</div>
+                        <div class="grid-2" style="gap:8px;">
+                            <div><span class="kpi-badge">Ocupación</span> <span id="simOcupacion" style="font-weight:700;">78%</span></div>
+                            <div><span class="kpi-badge">Tiempo espera</span> <span id="simEspera" style="font-weight:700;">25 min</span></div>
+                            <div><span class="kpi-badge">Abandono (LWBS)</span> <span id="simLwbs" style="font-weight:700;">7.2%</span></div>
+                            <div><span class="kpi-badge">Saturación</span> <span id="simSaturacion" style="font-weight:700;">Nivel 3</span></div>
+                        </div>
+                        <div style="margin-top:8px;">
+                            <div class="flex-between"><span>Ocupación</span> <span id="simOcupacionNum">78%</span></div>
+                            <div class="progress-bar-custom"><div class="fill" id="simOcupacionBar" style="width:78%;"></div></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Resultados y recomendaciones -->
+                <div>
+                    <div class="card" style="background:#fff;">
+                        <div class="card-title"><i class="fas fa-bed"></i> Estado de camas (simulado)</div>
+                        <div class="chart-container" style="height:150px;"><canvas id="chartOcupacion"></canvas></div>
+                        <div style="display:flex;gap:16px;font-size:0.9rem;justify-content:center;flex-wrap:wrap;">
+                            <span><span class="status-indicator status-green"></span> Libres: <span id="camasLibres">12</span></span>
+                            <span><span class="status-indicator status-yellow"></span> Ocupadas: <span id="camasOcupadas">42</span></span>
+                            <span><span class="status-indicator status-red"></span> Críticos: <span id="camasCriticos">6</span></span>
+                        </div>
+                    </div>
+                    <div class="card" style="background:#fff;">
+                        <div class="card-title"><i class="fas fa-chart-line"></i> Predicción ocupación (próximas 24h)</div>
+                        <div class="chart-container" style="height:120px;"><canvas id="chartPredOcupacion"></canvas></div>
+                    </div>
+                    <div class="card" style="background:#eafaf1;">
+                        <div class="card-title"><i class="fas fa-lightbulb"></i> Recomendación operativa</div>
+                        <p id="recomendacionGemelo" style="font-size:0.95rem;margin:0;">Condiciones normales. Personal y recursos suficientes.</p>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top:12px;background:#eaf2f8;padding:10px 16px;border-radius:8px;font-size:0.9rem;">
+                <i class="fas fa-info-circle" style="color:#1a5276;"></i> <strong>Gemelo Digital:</strong> Modifica los controles para ver cómo cambiarían los indicadores. Útil para anticipar necesidades y tomar decisiones informadas.
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">6º Grupo TFM · Máster F.P. en IA · Julio 2026 · Panel del Coordinador</div>
+</div>
+
+<script>
+    // ========== NAVEGACIÓN ==========
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = {
+        general: document.getElementById('panel-general'),
+        normativo: document.getElementById('panel-normativo'),
+        triaje: document.getElementById('panel-triaje'),
+        marketing: document.getElementById('panel-marketing'),
+        rrhh: document.getElementById('panel-rrhh'),
+        finanzas: document.getElementById('panel-finanzas'),
+        gemelo: document.getElementById('panel-gemelo')
+    };
+    tabs.forEach(tab => {
+        tab.addEventListener('click', function() {
+            tabs.forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            const target = this.dataset.tab;
+            Object.keys(panels).forEach(key => {
+                panels[key].classList.toggle('active', key === target);
+            });
+            setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+        });
+    });
+
+    // ========== GRÁFICOS ==========
+
+    // NPS (Marketing)
+    const ctxNPS = document.getElementById('chartNPS').getContext('2d');
+    new Chart(ctxNPS, {
+        type: 'line',
+        data: {
+            labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun'],
+            datasets: [{
+                label: 'NPS',
+                data: [32, 35, 38, 40, 41, 42],
+                borderColor: '#1a5276',
+                tension: 0.2,
+                fill: false
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 20, max: 50 } } }
+    });
+
+    // Demanda (RRHH)
+    const ctxDemanda = document.getElementById('chartDemanda').getContext('2d');
+    let chartDemanda = new Chart(ctxDemanda, {
+        type: 'line',
+        data: {
+            labels: ['00:00','04:00','08:00','12:00','16:00','20:00','23:00'],
+            datasets: [
+                { label: 'Real', data: [12,8,22,35,28,18,10], borderColor:'#1a5276', tension:0.2 },
+                { label: 'Predicción', data: [10,9,20,38,30,17,12], borderColor:'#17a589', borderDash:[5,5], tension:0.2 }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
+    });
+    document.querySelectorAll('[data-horizon]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const h = this.dataset.horizon;
+            let labels, real, pred;
+            if (h === '48h') {
+                labels = ['00:00','04:00','08:00','12:00','16:00','20:00','23:00'];
+                real = [12,8,22,35,28,18,10];
+                pred = [10,9,20,38,30,17,12];
+            } else if (h === '14d') {
+                labels = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+                real = [45,50,48,55,60,40,35];
+                pred = [42,52,46,58,62,38,37];
+            } else {
+                labels = ['Ene','Feb','Mar','Abr','May','Jun'];
+                real = [120,115,130,140,125,135];
+                pred = [118,120,128,145,122,138];
+            }
+            chartDemanda.data.labels = labels;
+            chartDemanda.data.datasets[0].data = real;
+            chartDemanda.data.datasets[1].data = pred;
+            chartDemanda.update();
+        });
+    });
+
+    // Costes (Finanzas)
+    const ctxCostes = document.getElementById('chartCostes').getContext('2d');
+    new Chart(ctxCostes, {
+        type: 'pie',
+        data: {
+            labels: ['Personal', 'Suministros', 'Farmacia', 'Otros'],
+            datasets: [{
+                data: [42, 28, 20, 10],
+                backgroundColor: ['#1a5276', '#2e86c1', '#17a589', '#f39c12']
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+    });
+
+    // Gemelo: Ocupación
+    const ctxOcup = document.getElementById('chartOcupacion').getContext('2d');
+    let chartOcup = new Chart(ctxOcup, {
+        type: 'bar',
+        data: {
+            labels: ['Triaje', 'Observación', 'Críticos', 'Hospitalización'],
+            datasets: [{ label: 'Ocupación (%)', data: [82, 75, 90, 65], backgroundColor: ['#2e86c1','#17a589','#e74c3c','#f39c12'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { max: 100 } }, plugins: { legend: { display: false } } }
+    });
+
+    // Gemelo: Predicción ocupación 24h
+    const ctxPred = document.getElementById('chartPredOcupacion').getContext('2d');
+    let chartPred = new Chart(ctxPred, {
+        type: 'line',
+        data: {
+            labels: ['0h','4h','8h','12h','16h','20h','24h'],
+            datasets: [{ label: 'Predicción ocupación', data: [78,72,68,85,92,88,80], borderColor:'#1a5276', tension:0.3, fill:true, backgroundColor:'rgba(26,82,118,0.1)' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 50, max: 100 } }, plugins: { legend: { display: false } } }
+    });
+
+    // ========== CHATS ==========
+    function initChat(chatBoxId, inputId, sendBtnId, responses) {
+        const chatBox = document.getElementById(chatBoxId);
+        const input = document.getElementById(inputId);
+        const sendBtn = document.getElementById(sendBtnId);
+        function addMessage(sender, text) {
+            const div = document.createElement('div');
+            div.className = 'chat-msg ' + (sender === 'bot' ? 'bot' : '');
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = sender === 'bot' ? 'C' : 'P';
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.innerHTML = text;
+            div.appendChild(avatar);
+            div.appendChild(bubble);
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        function handleSend() {
+            const msg = input.value.trim();
+            if (!msg) return;
+            addMessage('user', msg);
+            input.value = '';
+            const lower = msg.toLowerCase();
+            let resp = 'He registrado tu mensaje. ¿Necesitas algo más?';
+            for (let [key, value] of Object.entries(responses)) {
+                if (lower.includes(key)) { resp = value; break; }
+            }
+            setTimeout(() => addMessage('bot', resp), 500);
+        }
+        sendBtn.addEventListener('click', handleSend);
+        input.addEventListener('keypress', e => { if (e.key === 'Enter') handleSend(); });
+    }
+    initChat('chatTriaje', 'inputTriaje', 'sendTriaje', {
+        'dolor': 'Entendido. Activando protocolo de emergencia. <span style="background:#e74c3c;color:#fff;padding:2px 8px;border-radius:12px;font-size:0.7rem;">Urgente</span>',
+        'fiebre': 'Gracias. Registraré tus síntomas para priorizar.',
+        'respirar': 'Importante. Aviso al equipo de urgencias.',
+        'gracias': 'De nada. Estoy aquí para ayudarte.'
+    });
+    initChat('chatMarketing', 'inputMarketing', 'sendMarketing', {
+        'cita': 'Puedo ayudarte con tu cita. ¿Confirmar, reprogramar o cancelar?',
+        'medicación': 'Recuerda seguir las indicaciones. ¿Necesitas recordatorio?',
+        'espera': 'El tiempo estimado es de 25-40 minutos. Te avisaré.',
+        'alta': 'Has recibido el resumen de alta. ¿Necesitas aclarar algo?',
+        'gracias': '¡De nada! Tu opinión es importante.'
+    });
+
+    // ========== TABLAS ORDENABLES ==========
+    document.querySelectorAll('table th').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', function() {
+            const table = this.closest('table');
+            const tbody = table.querySelector('tbody');
+            if (!tbody) return;
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const index = Array.from(this.parentElement.children).indexOf(this);
+            const asc = this.dataset.order === 'desc' ? false : true;
+            rows.sort((a, b) => {
+                const aText = a.children[index]?.textContent.trim() || '';
+                const bText = b.children[index]?.textContent.trim() || '';
+                return asc ? aText.localeCompare(bText) : bText.localeCompare(aText);
+            });
+            rows.forEach(row => tbody.appendChild(row));
+            this.dataset.order = asc ? 'desc' : 'asc';
+            table.querySelectorAll('th').forEach(h => { if (h !== this) delete h.dataset.order; });
+        });
+    });
+
+    // ========== GEMELO DIGITAL SIMULACIÓN ==========
+    const simDemanda = document.getElementById('simDemanda');
+    const simPersonal = document.getElementById('simPersonal');
+    const simRecursos = document.getElementById('simRecursos');
+    const simDemandaVal = document.getElementById('simDemandaVal');
+    const simPersonalVal = document.getElementById('simPersonalVal');
+    const simRecursosVal = document.getElementById('simRecursosVal');
+    const simOcupacion = document.getElementById('simOcupacion');
+    const simEspera = document.getElementById('simEspera');
+    const simLwbs = document.getElementById('simLwbs');
+    const simSaturacion = document.getElementById('simSaturacion');
+    const simOcupacionNum = document.getElementById('simOcupacionNum');
+    const simOcupacionBar = document.getElementById('simOcupacionBar');
+    const camasLibres = document.getElementById('camasLibres');
+    const camasOcupadas = document.getElementById('camasOcupadas');
+    const camasCriticos = document.getElementById('camasCriticos');
+    const recomendacion = document.getElementById('recomendacionGemelo');
+
+    function actualizarSimulacion() {
+        const demanda = parseInt(simDemanda.value);
+        const personal = parseInt(simPersonal.value);
+        const recursos = parseInt(simRecursos.value);
+
+        simDemandaVal.textContent = demanda + '%';
+        simPersonalVal.textContent = personal;
+        simRecursosVal.textContent = recursos + '%';
+
+        // Cálculo de indicadores
+        let ocupacion = 70 + (demanda - 100) * 0.15 - (recursos - 100) * 0.1;
+        ocupacion = Math.min(98, Math.max(45, ocupacion));
+        let espera = 25 + (demanda - 100) * 0.2 - (personal - 28) * 0.8 + (100 - recursos) * 0.1;
+        espera = Math.min(90, Math.max(5, espera));
+        let lwbs = 7 + (demanda - 100) * 0.03 - (personal - 28) * 0.1 + (100 - recursos) * 0.02;
+        lwbs = Math.min(20, Math.max(2, lwbs));
+        let saturacion = Math.floor((ocupacion - 40) / 12) + 1;
+        saturacion = Math.min(5, Math.max(1, saturacion));
+        const niveles = ['Nivel 1 (baja)', 'Nivel 2 (moderada)', 'Nivel 3 (alta)', 'Nivel 4 (muy alta)', 'Nivel 5 (crítica)'];
+        let libres = Math.round(12 + (100 - ocupacion) * 0.2 + (recursos - 100) * 0.05);
+        libres = Math.min(25, Math.max(3, libres));
+        let ocupadas = Math.round(54 - libres);
+        let criticos = Math.round(3 + (ocupacion - 70) * 0.1);
+        criticos = Math.min(12, Math.max(2, criticos));
+
+        simOcupacion.textContent = Math.round(ocupacion) + '%';
+        simEspera.textContent = Math.round(espera) + ' min';
+        simLwbs.textContent = lwbs.toFixed(1) + '%';
+        simSaturacion.textContent = niveles[saturacion-1];
+        simOcupacionNum.textContent = Math.round(ocupacion) + '%';
+        simOcupacionBar.style.width = ocupacion + '%';
+        camasLibres.textContent = libres;
+        camasOcupadas.textContent = ocupadas;
+        camasCriticos.textContent = criticos;
+
+        // Actualizar gráficos
+        const datosOcup = [Math.min(100, ocupacion * 0.9 + 10), Math.min(100, ocupacion * 0.85), Math.min(100, ocupacion * 1.05), Math.min(100, ocupacion * 0.7)];
+        chartOcup.data.datasets[0].data = datosOcup;
+        chartOcup.update();
+
+        const predData = [];
+        const base = ocupacion;
+        for (let i = 0; i < 7; i++) {
+            let val = base + (i - 3) * 1.5 + Math.sin(i * 0.8) * 3 + (demanda - 100) * 0.05;
+            predData.push(Math.min(98, Math.max(50, val)));
+        }
+        chartPred.data.datasets[0].data = predData;
+        chartPred.update();
+
+        // Recomendación
+        let rec = '';
+        if (ocupacion > 85) rec = '⚠️ Alta ocupación. Considere refuerzo de personal y derivar pacientes estables.';
+        else if (espera > 45) rec = '⏱️ Tiempos de espera elevados. Refuerce triaje y áreas de observación.';
+        else if (personal < 20) rec = '👥 Personal insuficiente. Active plan de contingencia y solicite refuerzos.';
+        else if (recursos < 80) rec = '📦 Recursos bajos. Revise stock y realice pedidos urgentes.';
+        else if (demanda > 130) rec = '📈 Demanda excepcional. Prepare áreas adicionales y reasigne personal.';
+        else rec = '✅ Condiciones normales. Personal y recursos suficientes. Mantener vigilancia.';
+        recomendacion.textContent = rec;
+    }
+
+    simDemanda.addEventListener('input', actualizarSimulacion);
+    simPersonal.addEventListener('input', actualizarSimulacion);
+    simRecursos.addEventListener('input', actualizarSimulacion);
+
+    document.querySelectorAll('.btn-scenario').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (this.id === 'btnResetSim') {
+                simDemanda.value = 100;
+                simPersonal.value = 28;
+                simRecursos.value = 100;
+                actualizarSimulacion();
+                return;
+            }
+            const esc = this.dataset.esc;
+            let d, p, r;
+            switch(esc) {
+                case 'ola_calor': d=140; p=24; r=90; break;
+                case 'accidente': d=180; p=35; r=120; break;
+                case 'epidemia': d=160; p=22; r=85; break;
+                case 'presupuesto': d=110; p=18; r=70; break;
+                default: d=100; p=28; r=100;
+            }
+            simDemanda.value = d;
+            simPersonal.value = p;
+            simRecursos.value = r;
+            actualizarSimulacion();
+        });
+    });
+
+    actualizarSimulacion();
+
+    console.log('Panel del Coordinador cargado correctamente.');
+</script>
+</body>
+</html>
